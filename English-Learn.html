@@ -333,11 +333,23 @@
     <h1>English Writing Practice</h1>
 
     <div class="level-selector" id="levelSelector">
-      <button class="level-btn active" onclick="changeLevel('Easy')">Easy</button>
-      <button class="level-btn" onclick="changeLevel('Intermediate')">Intermediate</button>
-      <button class="level-btn" onclick="changeLevel('Professional')">Professional</button>
-      <button class="level-btn" onclick="changeLevel('Advanced')">Advanced</button>
-      <button id="shuffleToggle" class="shuffle-btn on" onclick="toggleShuffle()" style="margin-left: 10px;">Shuffle: ON</button>
+      <!-- Dynamic levels will be inserted here -->
+    </div>
+
+    <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 30px; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button id="shuffleToggle" class="shuffle-btn on" onclick="toggleShuffle()">Shuffle: ON</button>
+        <div style="display: flex; align-items: center; gap: 8px; background: white; padding: 5px 15px; border-radius: 50px; border: 2px solid #e2e8f0; color: #64748b; font-weight: 600; font-size: 14px;">
+          <span>Delay:</span>
+          <input type="range" id="delayRange" min="1" max="10" value="4" oninput="updateDelay(this.value)" style="width: 80px; cursor: pointer;">
+          <span id="delayVal">4s</span>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <input type="file" id="jsonInput" accept=".json" style="display:none;" onchange="handleJsonUpload(event)">
+        <button class="shuffle-btn" onclick="document.getElementById('jsonInput').click()" title="Upload JSON with format: { 'Level': [{q, options, answer, level}, ...] }">Import JSON</button>
+        <button id="resetDataBtn" class="shuffle-btn" onclick="resetToDefaultData()" style="display:none;">Reset to Default</button>
+      </div>
     </div>
 
     <div class="stats">
@@ -379,7 +391,7 @@
 
   <script>
     // Embedded questions for all levels
-    const allQuestionsData = {
+    let allQuestionsData = {
       'Easy': [
         {"q":"હું ખુશ છું.","options":["I am happy.","I am sad.","I am busy.","I am ready."],"answer":0,"level":"Easy"},
         {"q":"હું અંગ્રેજી શીખી રહ્યો છું.","options":["I am learning English.","I am writing code.","I am busy.","I am ready."],"answer":0,"level":"Easy"},
@@ -598,6 +610,7 @@
     let score = 0;
     let currentLevelName = 'Easy';
     let isShuffleEnabled = true;
+    let nextQuestionDelay = 4;
     let hintLevel = 0;
     let isFirstAttempt = true;
     let nextQuestionTimeout = null;
@@ -605,16 +618,72 @@
     let sortableInstance = null;
 
     const STATE_KEY = 'learnEnglishQuizState';
+    const CUSTOM_DATA_KEY = 'learnEnglishCustomData';
+
+    function renderLevelButtons() {
+      const selector = document.getElementById('levelSelector');
+      const levels = Object.keys(allQuestionsData);
+      selector.innerHTML = '';
+      levels.forEach(level => {
+        const btn = document.createElement('button');
+        btn.className = 'level-btn' + (level === currentLevelName ? ' active' : '');
+        btn.innerText = level;
+        btn.onclick = () => changeLevel(level);
+        selector.appendChild(btn);
+      });
+      document.getElementById('resetDataBtn').style.display = localStorage.getItem(CUSTOM_DATA_KEY) ? 'block' : 'none';
+    }
+
+    function handleJsonUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const customData = JSON.parse(e.target.result);
+          // Simple validation: check if it's an object where values are arrays
+          if (typeof customData !== 'object' || Array.isArray(customData)) throw new Error('Invalid format');
+          
+          allQuestionsData = customData;
+          localStorage.setItem(CUSTOM_DATA_KEY, JSON.stringify(customData));
+          
+          // Select the first level of the new data
+          currentLevelName = Object.keys(customData)[0];
+          initQuiz();
+          renderLevelButtons();
+          alert('Custom questions loaded successfully!');
+        } catch (err) {
+          alert('Error: Invalid JSON format. Please use the specified format.');
+          console.error(err);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDefaultData() {
+      if (confirm('Are you sure you want to reset to default questions? This will clear your custom questions.')) {
+        localStorage.removeItem(CUSTOM_DATA_KEY);
+        location.reload();
+      }
+    }
 
     function saveState() {
       const state = {
         currentLevelName,
         isShuffleEnabled,
+        nextQuestionDelay,
         questions,
         currentQ,
         score
       };
       localStorage.setItem(STATE_KEY, JSON.stringify(state));
+    }
+
+    function updateDelay(val) {
+      nextQuestionDelay = parseInt(val);
+      document.getElementById('delayVal').innerText = val + 's';
+      saveState();
     }
 
     const questionText = document.getElementById('questionText');
@@ -723,15 +792,20 @@
 
     function changeLevel(level) {
       currentLevelName = level;
-      document.querySelectorAll('.level-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.innerText === level);
-      });
+      renderLevelButtons();
       initQuiz();
     }
 
     function initQuiz() {
       const data = allQuestionsData[currentLevelName];
       if (!data) {
+        // If the current level isn't in the new data, fallback to the first level
+        const levels = Object.keys(allQuestionsData);
+        if (levels.length > 0) {
+          currentLevelName = levels[0];
+          initQuiz();
+          return;
+        }
         questionText.innerText = "Error: Questions not found.";
         return;
       }
@@ -751,6 +825,7 @@
       updateStats();
       showQuestion();
       saveState();
+      renderLevelButtons();
     }
 
     function showQuestion() {
@@ -960,7 +1035,7 @@
       
       saveState();
       clearTimeout(nextQuestionTimeout);
-      nextQuestionTimeout = setTimeout(nextQuestion, 4000);
+      nextQuestionTimeout = setTimeout(nextQuestion, nextQuestionDelay * 1000);
     }
 
     function nextQuestion() {
@@ -1012,19 +1087,25 @@
     }
 
     window.onload = () => {
+      // Load custom data if it exists
+      const customData = localStorage.getItem(CUSTOM_DATA_KEY);
+      if (customData) {
+        try {
+          allQuestionsData = JSON.parse(customData);
+        } catch (e) {
+          console.error("Failed to parse custom data", e);
+        }
+      }
+
       const savedState = localStorage.getItem(STATE_KEY);
       if (savedState) {
         const state = JSON.parse(savedState);
         currentLevelName = state.currentLevelName;
         isShuffleEnabled = state.isShuffleEnabled;
+        nextQuestionDelay = state.nextQuestionDelay || 4;
         questions = state.questions;
         currentQ = state.currentQ;
         score = state.score;
-
-        // Restore UI - Level Buttons
-        document.querySelectorAll('.level-btn').forEach(btn => {
-          btn.classList.toggle('active', btn.innerText === currentLevelName);
-        });
 
         // Restore UI - Shuffle Button
         const shuffleBtn = document.getElementById('shuffleToggle');
@@ -1036,6 +1117,16 @@
           shuffleBtn.classList.remove('on');
         }
 
+        // Restore UI - Delay Setting
+        const delayRange = document.getElementById('delayRange');
+        const delayVal = document.getElementById('delayVal');
+        if (delayRange && delayVal) {
+          delayRange.value = nextQuestionDelay;
+          delayVal.innerText = nextQuestionDelay + 's';
+        }
+
+        renderLevelButtons();
+
         if (currentQ >= questions.length) {
           showFinalScore();
         } else {
@@ -1043,7 +1134,8 @@
           showQuestion();
         }
       } else {
-        changeLevel('Easy');
+        renderLevelButtons();
+        changeLevel(Object.keys(allQuestionsData)[0]);
       }
     };
   </script>
