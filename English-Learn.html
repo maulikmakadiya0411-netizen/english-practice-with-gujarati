@@ -325,12 +325,41 @@
       .question-card { padding: 24px; }
       .actions { flex-direction: column-reverse; }
     }
+
+    /* Dark Mode Styles */
+    body.dark-mode { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: #e2e8f0; }
+    body.dark-mode .level-btn { background: #334155; color: #cbd5e1; border-color: #475569; }
+    body.dark-mode .level-btn.active { background: #6366f1; color: white; border-color: #6366f1; }
+    body.dark-mode .shuffle-btn { background: #334155; color: #cbd5e1; border-color: #475569; }
+    body.dark-mode .shuffle-btn.on { background: #3730a3; color: #e0e7ff; border-color: #6366f1; }
+    body.dark-mode .question-card { background: #1e293b; box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4); border-color: #334155; }
+    body.dark-mode .question-text { color: #f8fafc; }
+    body.dark-mode input[type="text"] { background: #334155; color: #f8fafc; border-color: #475569; }
+    body.dark-mode input[type="text"]:focus { background: #1e293b; border-color: #6366f1; }
+    body.dark-mode input[type="text"]:disabled { background: #0f172a; }
+    body.dark-mode .drag-drop-area { background: #0f172a; border-color: #334155; }
+    body.dark-mode .word-chip { background: #334155; color: #e2e8f0; border-color: #475569; }
+    body.dark-mode .word-chip:hover { border-color: #6366f1; }
+    body.dark-mode .hint-box { background: #334155; color: #cbd5e1; border-left-color: #6366f1; }
+    body.dark-mode button.primary-btn { background: #6366f1; }
+    body.dark-mode button.primary-btn:hover { background: #4f46e5; }
+    body.dark-mode button.secondary-btn { background: #334155; color: #e2e8f0; border-color: #475569; }
+    body.dark-mode button.secondary-btn:hover { background: #1e293b; border-color: #6366f1; }
+    body.dark-mode .feedback.correct { background: #064e3b; color: #a7f3d0; border-color: #047857; }
+    body.dark-mode .feedback.incorrect { background: #7f1d1d; color: #fecaca; border-color: #991b1b; }
+    body.dark-mode .progress-bar { background: #334155; }
+    body.dark-mode .progress-fill { background: #6366f1; }
+    
+    .control-pill {
+      display: flex; align-items: center; gap: 8px; background: white; padding: 5px 15px; border-radius: 50px; border: 2px solid #e2e8f0; color: #64748b; font-weight: 600; font-size: 14px;
+    }
+    body.dark-mode .control-pill { background: #334155; color: #cbd5e1; border-color: #475569; }
   </style>
 </head>
 
 <body>
   <div class="container">
-    <h1>English Writing Practice</h1>
+
 
     <div class="level-selector" id="levelSelector">
       <!-- Dynamic levels will be inserted here -->
@@ -338,8 +367,9 @@
 
     <div style="display: flex; justify-content: center; gap: 10px; margin-bottom: 30px; flex-wrap: wrap;">
       <div style="display: flex; align-items: center; gap: 10px;">
+        <button id="darkModeToggle" class="shuffle-btn" onclick="toggleDarkMode()" title="Toggle Dark Mode">🌙</button>
         <button id="shuffleToggle" class="shuffle-btn on" onclick="toggleShuffle()">Shuffle: ON</button>
-        <div style="display: flex; align-items: center; gap: 8px; background: white; padding: 5px 15px; border-radius: 50px; border: 2px solid #e2e8f0; color: #64748b; font-weight: 600; font-size: 14px;">
+        <div class="control-pill">
           <span>Delay:</span>
           <input type="range" id="delayRange" min="1" max="10" value="4" oninput="updateDelay(this.value)" style="width: 80px; cursor: pointer;">
           <span id="delayVal">4s</span>
@@ -390,6 +420,20 @@
   </div>
 
   <script>
+    function toggleDarkMode() {
+      document.body.classList.toggle('dark-mode');
+      const isDark = document.body.classList.contains('dark-mode');
+      document.getElementById('darkModeToggle').innerText = isDark ? '☀️' : '🌙';
+      localStorage.setItem('darkMode', isDark);
+    }
+    
+    // Initialize dark mode
+    if (localStorage.getItem('darkMode') === 'true') {
+      document.body.classList.add('dark-mode');
+      const darkModeToggleBtn = document.getElementById('darkModeToggle');
+      if (darkModeToggleBtn) darkModeToggleBtn.innerText = '☀️';
+    }
+
     // Embedded questions for all levels
     let allQuestionsData = {
       'Easy': [
@@ -751,15 +795,8 @@
       };
 
       recognition.onend = () => {
-        if (isRecording) {
-          try {
-            recognition.start();
-          } catch (e) {
-            console.error("Restart error:", e);
-          }
-        } else {
-          voiceBtn.classList.remove('recording');
-        }
+        isRecording = false;
+        voiceBtn.classList.remove('recording');
       };
     }
 
